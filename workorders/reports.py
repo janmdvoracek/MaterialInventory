@@ -541,6 +541,38 @@ def time_worked_export(request):
     )
 
 
+@login_required
+def time_worked_detail_export(request):
+    """Souhrn's „Detail zakázek" as a CSV: every filtered job, scoped exactly like the page (`HoursReport`)."""
+    return _csv_response(
+        'detail-zakazek',
+        ['ID', 'Provedeno', 'Popis', 'Hodiny', 'Spotřebováno (t)', 'Pracovníci'],
+        [
+            [
+                # Which job: two can share a date, description and people.
+                order.pk,
+                order.performed_on.isoformat(),
+                order.description,
+                _csv_number(order.total_hours or Decimal('0'), 1),
+                _csv_number(order.consumed_tons, 2),
+                _job_people(order),
+            ]
+            for order in HoursReport(request.GET or None, request.user).detail
+        ],
+    )
+
+
+def _job_people(order):
+    """The „Pracovníci" cell: each person with their hours, as on the page.
+
+    A job with no hours rows names its author and collaborators instead.
+    """
+    entries = order.worker_hours.all()
+    if entries:
+        return ', '.join(f'{entry.user.username} ({number_format(entry.hours, decimal_pos=1)} h)' for entry in entries)
+    return ', '.join([order.created_by.username, *(user.username for user in order.collaborators.all())])
+
+
 class HoursReport:
     """Souhrn's labour numbers: hours per person and the jobs behind them.
 
