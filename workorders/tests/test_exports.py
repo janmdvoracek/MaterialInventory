@@ -224,6 +224,58 @@ class TableExportTests(TestCase):
         rows = self._rows(self.client.get(reverse('time_worked_export'), {'worker': self.other_worker.pk}))
         self.assertEqual(rows[1:], [['other', '3,0', '1', '0,00']])
 
+    def test_job_detail_export_carries_the_jobs(self):
+        job = self._job(
+            hours=[(self.worker, Decimal('2.5')), (self.other_worker, Decimal('1'))], quantity=Decimal('12.5')
+        )
+        self.client.force_login(self.manager)
+        rows = self._rows(self.client.get(reverse('time_worked_detail_export')))
+        self.assertEqual(rows[0], ['ID', 'Provedeno', 'Popis', 'Hodiny', 'Spotřebováno (t)', 'Pracovníci'])
+        self.assertEqual(rows[1][:5], [str(job.pk), job.performed_on.isoformat(), 'job', '3,5', '12,50'])
+        # Each person's own hours, in either order.
+        self.assertCountEqual(rows[1][5].split(', '), ['worker (2,5 h)', 'other (1,0 h)'])
+
+    def test_job_detail_export_is_every_row_not_one_page(self):
+        for _ in range(MORE_ROWS + 1):
+            self._job(hours=[(self.worker, Decimal('1'))])
+        self.client.force_login(self.manager)
+        rows = self._rows(self.client.get(reverse('time_worked_detail_export')))
+        self.assertEqual(len(rows) - 1, MORE_ROWS + 1)
+
+    def test_job_detail_export_follows_the_filter_and_hides_pending_jobs(self):
+        self._job(hours=[(self.worker, Decimal('1'))], performed_on=date.today() - timedelta(days=40))
+        recent = self._job(hours=[(self.worker, Decimal('2'))])
+        self._job(hours=[(self.worker, Decimal('3'))], status=WorkOrder.Status.PENDING)
+        self.client.force_login(self.manager)
+        rows = self._rows(
+            self.client.get(
+                reverse('time_worked_detail_export'), {'date_from': (date.today() - timedelta(days=7)).isoformat()}
+            )
+        )
+        self.assertEqual([row[0] for row in rows[1:]], [str(recent.pk)])
+
+    def test_job_detail_export_is_scoped_to_the_worker_downloading_it(self):
+        mine = self._job(hours=[(self.worker, Decimal('2'))])
+        theirs = self._job(hours=[(self.other_worker, Decimal('8'))])
+        # `_job` makes `worker` the author, which would count as working on it.
+        WorkOrder.objects.filter(pk=theirs.pk).update(created_by=self.other_worker)
+        self.client.force_login(self.worker)
+        rows = self._rows(self.client.get(reverse('time_worked_detail_export')))
+        self.assertEqual([row[0] for row in rows[1:]], [str(mine.pk)])
+
+    def test_job_detail_export_is_header_only_on_an_invalid_filter(self):
+        self._job(hours=[(self.worker, Decimal('2'))])
+        self.client.force_login(self.manager)
+        rows = self._rows(self.client.get(reverse('time_worked_detail_export'), {'date_from': 'not-a-date'}))
+        self.assertEqual(len(rows), 1)
+
+    def test_both_souhrn_downloads_are_linked_from_the_page(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse('time_worked'), {'date_from': '2026-01-01'})
+        for name in ('time_worked_export', 'time_worked_detail_export'):
+            with self.subTest(name=name):
+                self.assertContains(response, f'{reverse(name)}?date_from=2026-01-01')
+
     def test_worker_cannot_reach_the_manager_only_exports(self):
         # Hiding the link is not access control; all three are gated like their
         # pages. The detail file is the most worth gating: it names every job's
@@ -236,6 +288,7 @@ class TableExportTests(TestCase):
     def test_exports_require_login(self):
         for name in (
             'time_worked_export',
+            'time_worked_detail_export',
             'machine_dashboard_export',
             'material_dashboard_export',
             'material_detail_export',

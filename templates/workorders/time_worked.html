@@ -129,5 +129,6 @@
     </table>
     </div>
     {% include "workorders/_show_more.html" with table=tables.jobs %}
+    <a class="btn" href="{% url 'time_worked_detail_export' %}?{{ querystring }}">Stáhnout do CSV / Excelu</a>
 </div>
 {% endblock %}

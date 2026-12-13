@@ -220,7 +220,7 @@ Pod tabulkami je tlačítko **Stáhnout do CSV / Excelu**. Stáhne se tabulka **
 
 | Stránka | Tabulka |
 |---|---|
-| Souhrn | Odpracované hodiny |
+| Souhrn | Odpracované hodiny, Detail zakázek |
 | Stroje | Stav strojů, Tankování, Detail tankování, Detail používání strojů |
 | Materiál | Souhrn materiálů, Detail položek |
 
