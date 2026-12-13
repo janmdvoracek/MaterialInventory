@@ -6,7 +6,7 @@ version = "0"
 # Keep in step with the Dockerfile and CI by hand.
 requires-python = "==3.14.*"
 dependencies = [
-    "Django==6.1.1",
+    "django==6.1.4",
     "django-axes==9.1.0",
     "gunicorn==27.0.1",
     "pillow==13.0.0",
