@@ -39,10 +39,16 @@ jobs:
 
       # What the image installs (`--no-dev`), pinned and hashed, so pip-audit
       # checks the exact versions without resolving anything itself.
+      #
+      # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940, Pillow <= 13.0.0): ImageMath
+      # integer divide/modulo crash. No fixed release exists yet, and the app
+      # never calls ImageMath. Remove this ignore when bumping Pillow past 13.0.0.
       - name: Audit the production dependencies
         run: |
           uv export --locked --no-dev --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
-          pip-audit --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+          pip-audit --strict --disable-pip --require-hashes \
+            --ignore-vuln GHSA-rr9w-vmjp-9cg9 \
+            -r "$RUNNER_TEMP/requirements.txt"
 
   image:
     runs-on: ubuntu-latest
